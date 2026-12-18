@@ -138,6 +138,36 @@ def baseline(
 
 
 @app.command()
+def attention(
+    run_dir: Path = typer.Argument(..., exists=True, file_okay=False),
+    n: int = typer.Option(64, "--n", "-n", help="puzzles to average over"),
+    device: str = typer.Option("cpu"),
+) -> None:
+    """Score attention heads against the Sudoku rules (share of attention on row/col/box peers)."""
+    import torch
+
+    from recursa.checkpoint import load_checkpoint
+    from recursa.interpret import attention_maps, peer_mass
+
+    model, cfg, task, _ = load_checkpoint(run_dir, device)
+    x, _ = task.generate(n, seed=2024, difficulty=cfg.data.difficulty)
+    maps = attention_maps(model, torch.from_numpy(x).to(device), cfg.train.n_sup)
+    scores, uniform = peer_mass(task, maps)
+    if not scores:
+        console.print("peer scores are defined for Sudoku tasks only")
+        return
+    table = Table(
+        title=f"{run_dir.name}: attention on row/column/box peers (uniform = {uniform:.2f})"
+    )
+    table.add_column("layer")
+    for h in range(len(next(iter(scores.values())))):
+        table.add_column(f"head {h}", justify="right")
+    for name, heads in scores.items():
+        table.add_row(name, *[f"{v:.2f}" for v in heads])
+    console.print(table)
+
+
+@app.command()
 def export(
     run_dir: Path = typer.Argument(..., exists=True, file_okay=False),
     steps: int = typer.Option(0, help="unrolled supervision steps (0 = trained number)"),

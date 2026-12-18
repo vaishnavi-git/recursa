@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from recursa import __version__
 from recursa.checkpoint import CONFIG, EVAL, WEIGHTS, read_json, read_metrics
 from recursa.inference import MAX_STEPS, Solver
+from recursa.interpret import peer_mass
 from recursa.tasks import SudokuTask, available_tasks, get_task
 
 STATIC = Path(__file__).parent / "static"
@@ -34,6 +35,12 @@ class SolveRequest(BaseModel):
     inputs: list[int] = Field(..., min_length=1, max_length=4096)
     max_steps: int | None = Field(None, ge=1, le=MAX_STEPS)
     stop_on_halt: bool = False
+
+
+class AttentionRequest(BaseModel):
+    model_id: str
+    inputs: list[int] = Field(..., min_length=1, max_length=4096)
+    max_steps: int | None = Field(None, ge=1, le=MAX_STEPS)
 
 
 class ClassicalRequest(BaseModel):
@@ -184,6 +191,28 @@ def create_app(models_dir: str | Path = "models", device: str = "cpu") -> FastAP
         out = trace.to_dict()
         out["ms"] = round((time.perf_counter() - start) * 1000, 2)
         return out
+
+    @app.post("/api/attention")
+    def attention(req: AttentionRequest):
+        """Head-averaged attention per layer, and how much of it follows the puzzle's rules."""
+        solver = registry.get(req.model_id)
+        x = check_inputs(solver.task, req.inputs)
+        try:
+            maps = solver.attention(x, req.max_steps)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from None
+        scores, uniform = peer_mass(solver.task, maps)
+        return {
+            "layers": [
+                {
+                    "name": name,
+                    "mean": np.round(m.mean(axis=0), 4).tolist(),
+                    "peer_mass": scores.get(name),
+                }
+                for name, m in maps.items()
+            ],
+            "uniform_peer_mass": None if np.isnan(uniform) else uniform,
+        }
 
     @app.post("/api/solve/stream")
     def solve_stream(req: SolveRequest):

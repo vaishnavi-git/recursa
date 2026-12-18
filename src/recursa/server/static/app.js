@@ -20,6 +20,8 @@ const state = {
   selected: -1,
   running: false,
   timer: null,
+  attn: null, // { key, layers, uniform } from /api/attention
+  focus: -1,
 };
 
 // ------------------------------------------------------------------ api
@@ -90,6 +92,7 @@ async function init() {
 }
 
 // Deep links: ?model=sudoku6-trm&compare=sudoku6-looped&difficulty=hard&seed=7&steps=16&run=1
+// &attn=1&focus=14 opens the attention overlay on cell 14
 async function applyLink(params) {
   const known = (id) => state.models.some((m) => m.id === id);
   const featured = state.models.find((m) => m.arch === "trm") || state.models[0];
@@ -109,6 +112,12 @@ async function applyLink(params) {
     $("steps-out").textContent = $("steps").value;
   }
   if (params.get("run") === "1") await run();
+  if (params.get("attn") === "1") {
+    $("attn-toggle").checked = true;
+    const focus = Number.parseInt(params.get("focus"), 10);
+    if (Number.isFinite(focus)) state.focus = focus;
+    await loadAttention();
+  }
 }
 
 function fillModelSelect() {
@@ -140,6 +149,7 @@ async function selectModel(id) {
   state.detail = await api(`/api/models/${encodeURIComponent(id)}`);
   state.compare = null;
   state.compareDetail = null;
+  state.attn = null;
   fillCompareSelect();
   renderModelCard();
   const trained = state.model.trained_sup_steps || 8;
@@ -153,6 +163,7 @@ async function selectModel(id) {
   } else {
     state.traces = [];
     renderAll();
+    if ($("attn-toggle").checked) loadAttention();
   }
 }
 
@@ -196,8 +207,11 @@ async function newPuzzle() {
     state.solution = p.solution;
     state.traces = [];
     state.selected = -1;
+    state.attn = null;
+    state.focus = -1;
     $("seed").textContent = `seed ${p.seed}`;
     renderAll();
+    if ($("attn-toggle").checked) loadAttention();
     refreshClassical(false);
   } catch (err) {
     flash(err.message);
@@ -246,6 +260,9 @@ function clearPuzzle() {
 }
 
 function puzzleEdited() {
+  state.attn = null;
+  state.focus = -1;
+  if ($("attn-toggle").checked) loadAttention();
   state.traces = [];
   state.solution = null;
   renderAll();
@@ -265,7 +282,14 @@ function setEditing(on) {
 }
 
 function editCell(i) {
-  if (!state.editing) return;
+  if (!state.editing) {
+    if ($("attn-toggle").checked) {
+      state.focus = state.focus === i ? -1 : i;
+      renderBoards();
+      renderAttentionInfo();
+    }
+    return;
+  }
   if (!isMaze()) {
     state.selected = i;
     renderBoards();
@@ -368,10 +392,10 @@ function renderAll() {
 function renderBoards() {
   const container = $("boards");
   const entries = state.traces.length ? state.traces : [{ modelId: state.model.id, steps: [] }];
-  container.replaceChildren(...entries.map((tr) => boardView(tr)));
+  container.replaceChildren(...entries.map((tr, idx) => boardView(tr, idx === 0)));
 }
 
-function boardView(trace) {
+function boardView(trace, primary) {
   const t = task();
   const k = Math.min(state.step, trace.steps.length);
   const cur = k > 0 ? trace.steps[k - 1] : null;
@@ -401,11 +425,32 @@ function boardView(trace) {
     cell.textContent = view.text;
     if (view.style) Object.assign(cell.style, view.style);
     if (i === state.selected) cell.classList.add("selected");
+    if (primary) applyAttention(cell, i);
     cell.addEventListener("click", () => editCell(i));
     board.append(cell);
   }
   wrap.append(head, board, statsView(cur));
   return wrap;
+}
+
+function attentionRow() {
+  if (!$("attn-toggle").checked || !state.attn || state.focus < 0) return null;
+  const pick = $("attn-layer").value;
+  const layers = state.attn.layers.filter((l) => pick === "all" || l.name === pick);
+  if (!layers.length) return null;
+  const n = state.inputs.length;
+  const row = new Array(n).fill(0);
+  layers.forEach((l) => l.mean[state.focus].forEach((w, j) => (row[j] += w / layers.length)));
+  return row;
+}
+
+function applyAttention(cell, i) {
+  const row = attentionRow();
+  if (!row) return;
+  if (i === state.focus) return cell.classList.add("focus");
+  const max = Math.max(...row.filter((_, j) => j !== state.focus), 1e-9);
+  const pct = Math.round((row[i] / max) * 80);
+  cell.style.background = `color-mix(in srgb, var(--warn) ${pct}%, var(--panel))`;
 }
 
 function sudokuCell(t, i, cur, prev) {
@@ -595,6 +640,56 @@ function renderInsights() {
   ]);
 }
 
+// ------------------------------------------------------------ attention
+async function loadAttention() {
+  const info = $("attn-info");
+  if (!$("attn-toggle").checked) {
+    state.focus = -1;
+    $("attn-layer").classList.add("hidden");
+    info.textContent = "Overlays the model's attention, averaged over heads and every recursion, from the cell you click.";
+    return renderBoards();
+  }
+  const key = `${state.model.id}:${state.inputs.join(",")}`;
+  if (!state.attn || state.attn.key !== key) {
+    info.textContent = "Loading attention…";
+    try {
+      const r = await api("/api/attention", { model_id: state.model.id, inputs: state.inputs, max_steps: Number($("steps").value) });
+      state.attn = { key, layers: r.layers, uniform: r.uniform_peer_mass };
+    } catch (err) {
+      state.attn = null;
+      info.textContent = window.RecursaDemo
+        ? "Attention maps need the Python server: run `recursa serve` locally."
+        : err.message;
+      return;
+    }
+    const select = $("attn-layer");
+    select.replaceChildren(new Option("all layers", "all"), ...state.attn.layers.map((l) => new Option(l.name, l.name)));
+  }
+  $("attn-layer").classList.remove("hidden");
+  if (state.focus < 0) state.focus = state.inputs.findIndex((v) => (isMaze() ? v === MAZE.START : v === 0));
+  renderBoards();
+  renderAttentionInfo();
+}
+
+function renderAttentionInfo() {
+  const info = $("attn-info");
+  const row = attentionRow();
+  if (!row) return;
+  const t = task();
+  const r = Math.floor(state.focus / t.cols) + 1, c = (state.focus % t.cols) + 1;
+  let text = `Cell (row ${r}, col ${c}). Darker cells receive more attention.`;
+  if (t.kind === "sudoku" && state.attn.uniform !== null) {
+    const n = t.cols, fr = r - 1, fc = c - 1;
+    const box = (i) => Math.floor(Math.floor(i / n) / t.box_rows) * (n / t.box_cols) + Math.floor((i % n) / t.box_cols);
+    const peers = row.reduce((acc, w, j) => {
+      const isPeer = j !== state.focus && (Math.floor(j / n) === fr || j % n === fc || box(j) === box(state.focus));
+      return acc + (isPeer ? w : 0);
+    }, 0);
+    text += ` ${(peers * 100).toFixed(0)}% of its attention is on its row, column and box (uniform would be ${(state.attn.uniform * 100).toFixed(0)}%).`;
+  }
+  info.textContent = text;
+}
+
 // ---------------------------------------------------------------- misc
 function showEmpty(message) {
   const el = $("empty");
@@ -636,6 +731,11 @@ function bindEvents() {
     startReveal();
   });
   document.addEventListener("keydown", onKey);
+  $("attn-toggle").addEventListener("change", () => loadAttention());
+  $("attn-layer").addEventListener("change", () => {
+    renderBoards();
+    renderAttentionInfo();
+  });
 }
 
 init();

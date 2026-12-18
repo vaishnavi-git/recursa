@@ -133,3 +133,15 @@ def test_cli_commands(smoke_run):
     assert r.exit_code == 0 and "step  2" in r.output
     r = runner.invoke(cli_app, ["generate", "--task", "maze9", "-n", "1"])
     assert r.exit_code == 0 and "S" in r.output
+
+
+def test_attention_endpoint(client):
+    x, _ = puzzle(4)
+    r = client.post("/api/attention", json={"model_id": "smoke-trm", "inputs": x, "max_steps": 2})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["uniform_peer_mass"] > 0
+    layer = body["layers"][0]
+    assert len(layer["mean"]) == 16 and len(layer["mean"][0]) == 16
+    assert abs(sum(layer["mean"][3]) - 1) < 1e-2  # each row is a distribution
+    assert len(layer["peer_mass"]) == 2  # one score per head

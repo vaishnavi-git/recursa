@@ -89,6 +89,12 @@
         <svg id="ttc-chart" class="chart" viewBox="0 0 320 200" role="img" aria-label="Accuracy versus supervision steps"></svg>
       </section>
       <section>
+        <h2>Attention</h2>
+        <label class="check"><input id="attn-toggle" type="checkbox" /> show where a cell looks (click a cell)</label>
+        <select id="attn-layer" aria-label="Attention layer" class="hidden"></select>
+        <p id="attn-info" class="muted small">Overlays the model's attention, averaged over heads and every recursion, from the cell you click.</p>
+      </section>
+      <section>
         <h2>Training</h2>
         <svg id="train-chart" class="chart" viewBox="0 0 320 200" role="img" aria-label="Training curves"></svg>
         <div id="train-legend" class="legend"></div>

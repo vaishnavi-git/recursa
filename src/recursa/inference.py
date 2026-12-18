@@ -105,6 +105,17 @@ class Solver:
                 trace.halted_at = step.step
         return trace
 
+    def attention(self, inputs: np.ndarray, max_steps: int | None = None) -> dict:
+        from recursa.interpret import attention_maps
+
+        x = np.asarray(inputs, dtype=np.int64).reshape(-1)
+        self.task.validate_inputs(x)
+        n_steps = max(1, min(MAX_STEPS, max_steps or self.default_steps))
+        with self._lock:
+            return attention_maps(
+                self.model, torch.from_numpy(x).unsqueeze(0).to(self.device), n_steps
+            )
+
     def describe(self) -> dict:
         m = self.cfg.model
         return {

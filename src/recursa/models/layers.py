@@ -53,12 +53,15 @@ class SelfAttention(nn.Module):
         self.head_dim = dim // n_heads
         self.qkv = nn.Linear(dim, 3 * dim, bias=False)
         self.out = nn.Linear(dim, dim, bias=False)
+        self.record: list[torch.Tensor] | None = None  # set to a list to capture attention maps
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         b, l, d = x.shape
         q, k, v = self.qkv(x).view(b, l, 3, self.n_heads, self.head_dim).permute(2, 0, 3, 1, 4)
         scores = (q @ k.transpose(-1, -2)) / math.sqrt(self.head_dim)
         attn = scores.softmax(dim=-1)
+        if self.record is not None:
+            self.record.append(attn.detach().mean(dim=0))  # (heads, l, l), batch-averaged
         y = (attn @ v).transpose(1, 2).reshape(b, l, d)
         return self.out(y)
 

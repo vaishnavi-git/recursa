@@ -127,6 +127,8 @@ input[type="range"] { accent-color: var(--accent); }
   content: ""; position: absolute; inset: 2px; border-radius: 4px;
   border: 2px solid var(--warn); animation: pulse 0.9s ease-out forwards;
 }
+.cell.focus { outline: 3px solid var(--warn); outline-offset: -3px; z-index: 1; }
+#attn-layer { margin-top: 10px; }
 .cell.selected { outline: 3px solid var(--accent); outline-offset: -3px; z-index: 1; }
 .cell.box-r { border-right: 2px solid var(--ink); }
 .cell.box-b { border-bottom: 2px solid var(--ink); }
