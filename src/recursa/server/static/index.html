@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Recursa · watch tiny recursive models think</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='13' fill='none' stroke='%232f7d6d' stroke-width='3'/><circle cx='16' cy='16' r='6' fill='%232f7d6d'/></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="6" fill="currentColor"/></svg>
+      <div>
+        <h1>Recursa</h1>
+        <p>Watch tiny recursive models refine an answer, one supervision step at a time.</p>
+      </div>
+    </div>
+    <nav>
+      <a href="/docs" target="_blank" rel="noopener">API docs</a>
+      <a href="https://github.com/vaishnavi-git/recursa" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <aside class="panel controls">
+      <section>
+        <h2>Model</h2>
+        <select id="model-select" aria-label="Model"></select>
+        <div id="model-card" class="model-card"></div>
+        <label class="field">Compare with
+          <select id="compare-select" aria-label="Compare with"><option value="">none</option></select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Puzzle</h2>
+        <div class="row">
+          <select id="difficulty" aria-label="Difficulty">
+            <option value="easy">easy</option>
+            <option value="medium">medium</option>
+            <option value="hard" selected>hard</option>
+          </select>
+          <button id="new-puzzle" class="secondary">New puzzle</button>
+        </div>
+        <div class="row">
+          <button id="edit-toggle" class="ghost" aria-pressed="false">Edit</button>
+          <button id="clear" class="ghost">Clear</button>
+          <span id="seed" class="muted small"></span>
+        </div>
+        <div id="maze-tools" class="row hidden" role="radiogroup" aria-label="Maze tool">
+          <label><input type="radio" name="tool" value="wall" checked /> wall</label>
+          <label><input type="radio" name="tool" value="start" /> start</label>
+          <label><input type="radio" name="tool" value="goal" /> goal</label>
+        </div>
+        <p id="edit-hint" class="muted small hidden"></p>
+      </section>
+
+      <section>
+        <h2>Think</h2>
+        <label class="field">Supervision steps <output id="steps-out"></output>
+          <input id="steps" type="range" min="1" max="32" value="8" />
+        </label>
+        <label class="check"><input id="stop-on-halt" type="checkbox" /> stop when the halt head fires</label>
+        <button id="run" class="primary">Solve step by step</button>
+        <div id="classical" class="muted small"></div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div id="empty" class="panel empty hidden"></div>
+      <div id="boards" class="boards"></div>
+      <div class="panel timeline">
+        <button id="play" class="ghost" aria-label="Replay">▶</button>
+        <input id="step-slider" type="range" min="1" max="1" value="1" aria-label="Step" />
+        <span id="step-label" class="mono">step –</span>
+      </div>
+      <div class="panel">
+        <h3>Reasoning trace</h3>
+        <svg id="trace-chart" class="chart" viewBox="0 0 640 220" role="img" aria-label="Per-step accuracy, confidence and halting probability"></svg>
+        <div id="trace-legend" class="legend"></div>
+      </div>
+    </section>
+
+    <aside class="panel insights">
+      <section>
+        <h2>Test-time compute</h2>
+        <p class="muted small">Exact accuracy on held-out puzzles after each supervision step. The dashed line marks the number of steps used in training; points to its right show extra thinking at inference time.</p>
+        <svg id="ttc-chart" class="chart" viewBox="0 0 320 200" role="img" aria-label="Accuracy versus supervision steps"></svg>
+      </section>
+      <section>
+        <h2>Training</h2>
+        <svg id="train-chart" class="chart" viewBox="0 0 320 200" role="img" aria-label="Training curves"></svg>
+        <div id="train-legend" class="legend"></div>
+      </section>
+      <section>
+        <h2>How it works</h2>
+        <p class="small">A Tiny Recursive Model keeps two states: an answer <b>y</b> and a latent scratchpad <b>z</b>. Each supervision step updates <b>z</b> <i>n</i> times from the puzzle, <b>y</b> and <b>z</b>, then rewrites <b>y</b> from <b>z</b>, all with the same two-layer network. A halt head estimates whether the answer is already right.</p>
+      </section>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
