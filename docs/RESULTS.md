@@ -85,4 +85,39 @@ the 8 unrolled steps are one large graph. Neural solvers are not a speed play
 on 6×6 Sudoku, where exact search takes microseconds. The point is that a
 400K-parameter network *learns* a reasoning procedure from 1,000 examples.
 
+## What the attention layers learned
+
+`recursa attention models/<name>` runs the model on 64 fresh puzzles,
+averages each head's attention over every recursion, and measures the share
+of a cell's attention that lands on its 12 *peers* (the other cells in its
+row, column and box). Uniform attention would give 33%.
+
+| model | layer | share of attention on peers, per head |
+|---|---|---|
+| TRM | `net.layers.0` | 0.84 · 0.81 · 0.77 · 0.79 |
+| TRM | `net.layers.1` | 0.37 · 0.37 · 0.37 · 0.36 |
+| HRM | `low.layers.0` | 0.31 · 0.42 · 0.75 · 0.84 |
+| HRM | `low.layers.1` | 0.79 · 0.81 · 0.85 · 0.83 |
+| HRM | `high.layers.0` | 0.28 · 0.33 · 0.29 · 0.34 |
+| HRM | `high.layers.1` | 0.33 · 0.34 · 0.34 · 0.35 |
+| Looped | `net.layers.0` | 0.58 · 0.58 · 0.88 · 0.90 |
+| Looped | `net.layers.1` | 0.36 · 0.46 · 0.50 · 0.43 |
+| Plain transformer | layers 0–7 | 0.34 – 0.90, most heads above 0.65 |
+
+* Nobody told the models the rules of Sudoku, but every one of them learns
+  the constraint graph: individual heads put up to 90% of their attention on
+  exactly the cells that can conflict with the current one.
+* **TRM specialises its two layers.** Layer 0 checks constraints, and layer 1
+  attends almost uniformly, behaving like a global mixing step.
+* **HRM splits the work across modules.** The fast low-level module does the
+  constraint checking. The slow high-level module attends uniformly, which fits
+  the paper's picture of a local worker and a global planner.
+* **The plain transformer learns the constraints too.** Seven of its eight
+  layers are constraint-focused. What it lacks is not the rules but the
+  chance to apply them repeatedly, which is why it stops at 73%.
+
+The web app shows the same maps: tick *show where a cell looks* and click a cell.
+
+![Attention overlay: the selected cell attends to its row, column and box](images/attention.png)
+
 <!-- more -->
