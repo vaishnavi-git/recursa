@@ -24,6 +24,7 @@ All models: `d_model=128`, 4,000 optimizer steps, batch 128.
 | Looped transformer | 402K | 8 | **0.994** | **0.984** | **0.993** | 0.927 | 4 min |
 | Plain transformer, 8 layers | 1,590K | 8 | 0.958 | 0.733 | n/a | 0.733 | 7 min |
 
+| TRM, Mamba-2 SSD mixer | 481K | 20 | 0.980 | 0.956 | 0.961 | 0.902 | 23 min |
 <!-- mixers -->
 
 What stands out:
@@ -40,7 +41,12 @@ What stands out:
    This agrees with Rauba et al. (2026), who find that simple two-level
    refinement baselines are strong. TRM's no-gradient recursions are a
    memory-saving device that matters more as depth and grid size grow.
-4. **The halting head is useful but conservative.** Stopping at the first
+4. **The Mamba-2 SSD mixer works but does not pay off at this size.** The
+   bidirectional state-space mixer reaches 95.6% / 96.1%, close to attention,
+   but trains about 4× slower on MPS because the quadratic dual form is not a
+   fused kernel here. On a 36-cell grid, attention is already cheap; the case for
+   SSD mixers (Wang & Reid, 2026) is on longer sequences such as ARC grids.
+5. **The halting head is useful but conservative.** Stopping at the first
    step where the halt probability exceeds 0.5 costs 1–6 points of accuracy
    while saving compute on easy puzzles.
 

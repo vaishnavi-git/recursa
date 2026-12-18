@@ -95,5 +95,6 @@ runs/<name>/
 | POST | `/api/classical` | exact solver result, timing and uniqueness |
 | POST | `/api/solve` | full trace `{model_id, inputs, max_steps?, stop_on_halt?}` |
 | POST | `/api/solve/stream` | the same trace as NDJSON, one line per step |
+| POST | `/api/attention` | head-averaged attention per layer and its share on constraint peers |
 
 Interactive OpenAPI docs are served at `/docs`.

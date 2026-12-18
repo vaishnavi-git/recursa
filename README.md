@@ -28,6 +28,7 @@ with symmetry augmentation, then tested on 1,000 unseen puzzles:
 | model | params | layers / step | solved @ 8 steps | solved @ 16 steps |
 |---|---:|---:|---:|---:|
 | TRM (attention) | 402K | 20 | 96.5% | **98.6%** |
+| TRM with bidirectional Mamba-2 SSD mixer | 481K | 20 | 95.6% | 96.1% |
 | HRM (two modules) | 798K | 12 | 96.3% | 97.1% |
 | Looped transformer (full backprop) | 402K | 8 | **98.4%** | **99.3%** |
 | Plain 8-layer transformer (no recursion) | 1,590K | 8 | 73.3% | n/a |
@@ -43,8 +44,12 @@ with symmetry augmentation, then tested on 1,000 unseen puzzles:
   networks, while the same tree predicting all cells at once solves nothing.
   On this small task, a naive looped transformer does as well as TRM, in line
   with the findings of [Tiny Autoregressive Recursive Models][tarm].
+* **The networks rediscover the rules.** Scored against Sudoku's constraint
+  graph, single attention heads put up to 90% of their attention on the cell's
+  row, column and box, against 33% for uniform attention. In TRM, one layer
+  checks constraints and the other mixes globally (`recursa attention`).
 
-Full tables, maze and 9×9 results, and the inference benchmarks are in [docs/RESULTS.md](docs/RESULTS.md).
+Full tables, the attention analysis, and the inference benchmarks are in [docs/RESULTS.md](docs/RESULTS.md).
 
 ## Features
 
@@ -53,10 +58,10 @@ Full tables, maze and 9×9 results, and the inference benchmarks are in [docs/RE
 | **Models** (PyTorch) | TRM, HRM, looped transformer and plain transformer behind one `step(carry, tokens)` interface; pluggable sequence mixers: attention, token-mixing MLP, bidirectional **Mamba-2 SSD**, hybrid |
 | **Training** | deep supervision, adaptive computation time (halting head), EMA weights, stablemax loss, warm-up + cosine LR, AdamW, CUDA / Apple MPS / CPU, TensorBoard + JSONL logs, YAML configs validated by pydantic |
 | **Tasks** | Sudoku 4×4 / 6×6 / 9×9 (unique solution guaranteed) and shortest-path mazes with loops, generated procedurally with label-preserving augmentation |
-| **Evaluation** | accuracy after every supervision step, halting statistics, rule validity, test-time compute curves |
+| **Evaluation** | accuracy after every supervision step, halting statistics, rule validity, test-time compute curves, attention scored against the puzzle's constraint graph |
 | **Baselines** | exact backtracking search, scikit-learn classifiers (HGB, random forest, logistic regression) on constraint features, one-shot and iterative |
 | **Deployment** | safetensors checkpoints, ONNX export with the recursion unrolled (checked against ONNX Runtime), FastAPI with NDJSON streaming, Docker image, GitHub Pages demo |
-| **Web app** | step-by-step playback, per-cell confidence, halt probability, side-by-side model comparison, editable puzzles, training and test-time compute charts |
+| **Web app** | step-by-step playback, per-cell confidence, halt probability, side-by-side model comparison, editable puzzles, click-a-cell attention overlay, training and test-time compute charts |
 
 ## Quick start
 
@@ -81,6 +86,7 @@ recursa train configs/sudoku6_trm.yaml --set model.mixer=ssd --set name=my-ssd
 recursa eval runs/sudoku6-trm --steps 32                # accuracy after every step
 recursa solve runs/sudoku6-trm --seed 7                 # watch one puzzle in the terminal
 recursa baseline --task sudoku6 --model hgb             # classical + scikit-learn baselines
+recursa attention runs/sudoku6-trm                      # which heads learned the rules
 recursa export runs/sudoku6-trm                         # ONNX + parity check
 recursa compare runs/*/                                 # markdown results table
 tensorboard --logdir runs
@@ -134,7 +140,7 @@ src/recursa/
 ├── training/     losses and the deep-supervision trainer
 ├── baselines/    scikit-learn baselines
 ├── server/       FastAPI app and the web UI (static/)
-├── evaluation.py inference.py export.py checkpoint.py data.py config.py cli.py
+├── evaluation.py inference.py interpret.py export.py checkpoint.py data.py config.py cli.py
 configs/          one YAML per experiment
 models/           pretrained checkpoints served by the app
 scripts/          train_all.sh, build_site.py, benchmark_inference.py, check_models.py
