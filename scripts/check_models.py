@@ -29,7 +29,8 @@ def main() -> int:
         reference = solver.meta.get("expected_min_solved", 0.0)
         ok = solved / N_PUZZLES >= reference
         failures += not ok
-        print(f"{'ok ' if ok else 'BAD'} {run_dir.name:24s} solved {solved}/{N_PUZZLES} (min {reference:.0%})")
+        status = "ok " if ok else "BAD"
+        print(f"{status} {run_dir.name:24s} solved {solved}/{N_PUZZLES} (min {reference:.0%})")
     return 1 if failures else 0
 
 
