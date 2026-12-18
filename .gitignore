@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.DS_Store
+
+# generated data and training runs
+data/
+runs/
+*.onnx
+!models/**/*.onnx
+
+# local tooling
+.claude/
