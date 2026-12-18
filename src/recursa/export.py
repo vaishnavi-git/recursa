@@ -10,7 +10,6 @@ import torch
 from torch import nn
 
 from recursa.checkpoint import load_checkpoint
-from recursa.data import load_split
 from recursa.models import ReasoningModel
 
 
@@ -61,12 +60,12 @@ def export_onnx(
     import onnxruntime as ort
 
     run_dir = Path(run_dir)
-    model, cfg, _task, _ = load_checkpoint(run_dir, "cpu")
+    model, cfg, task, _ = load_checkpoint(run_dir, "cpu")
     steps = steps or cfg.train.n_sup
     path = Path(output) if output else run_dir / f"model-{steps}steps.onnx"
     module = UnrolledSolver(model, steps).eval()
-    split = load_split(cfg.data.model_copy(update={"test_size": 8}), "test")
-    example = torch.from_numpy(split.inputs[:4])
+    inputs, _ = task.generate(4, seed=12_345, difficulty=cfg.data.difficulty)
+    example = torch.from_numpy(inputs)
     _export(module, example, path)
 
     session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])

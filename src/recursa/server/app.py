@@ -91,6 +91,18 @@ class ModelRegistry:
         return info
 
 
+def model_detail(registry: ModelRegistry, model_id: str) -> dict:
+    d = registry.root / model_id
+    metrics = read_metrics(d)
+    return {
+        **registry.summary(model_id),
+        "config": read_json(d / CONFIG, {}).get("config"),
+        "eval": read_json(d / EVAL, {}),
+        "train_curve": _subsample(metrics, ("loss", "train_cell_acc", "train_exact")),
+        "eval_curve": _subsample(metrics, ("eval_cell_acc", "eval_exact")),
+    }
+
+
 def _subsample(rows: list[dict], keys: tuple[str, ...]) -> list[dict]:
     rows = [r for r in rows if all(k in r for k in keys)]
     stride = max(1, len(rows) // MAX_CURVE_POINTS)
@@ -127,18 +139,10 @@ def create_app(models_dir: str | Path = "models", device: str = "cpu") -> FastAP
         return [registry.summary(i) for i in registry.ids()]
 
     @app.get("/api/models/{model_id}")
-    def model_detail(model_id: str):
+    def get_model_detail(model_id: str):
         if model_id not in registry.ids():
             raise HTTPException(404, f"unknown model {model_id!r}")
-        d = registry.root / model_id
-        metrics = read_metrics(d)
-        return {
-            **registry.summary(model_id),
-            "config": read_json(d / CONFIG, {}).get("config"),
-            "eval": read_json(d / EVAL, {}),
-            "train_curve": _subsample(metrics, ("loss", "train_cell_acc", "train_exact")),
-            "eval_curve": _subsample(metrics, ("eval_cell_acc", "eval_exact")),
-        }
+        return model_detail(registry, model_id)
 
     @app.post("/api/puzzles")
     def new_puzzle(req: PuzzleRequest):

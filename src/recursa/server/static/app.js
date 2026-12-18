@@ -24,6 +24,7 @@ const state = {
 
 // ------------------------------------------------------------------ api
 async function api(path, body) {
+  if (window.RecursaDemo) return window.RecursaDemo.api(path, body);
   const init = body === undefined ? {} : {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -44,6 +45,7 @@ async function errorText(res) {
 }
 
 async function streamSolve(body, onStep) {
+  if (window.RecursaDemo) return (await window.RecursaDemo.solve(body)).forEach(onStep);
   const res = await fetch("/api/solve/stream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -81,10 +83,32 @@ async function init() {
     state.models = models;
     if (!models.length) return showEmpty();
     fillModelSelect();
-    await selectModel(models[0].id);
+    await applyLink(new URLSearchParams(location.search));
   } catch (err) {
     showEmpty(`Could not reach the API: ${err.message}`);
   }
+}
+
+// Deep links: ?model=sudoku6-trm&compare=sudoku6-looped&difficulty=hard&seed=7&steps=16&run=1
+async function applyLink(params) {
+  const known = (id) => state.models.some((m) => m.id === id);
+  const featured = state.models.find((m) => m.arch === "trm") || state.models[0];
+  const model = known(params.get("model")) ? params.get("model") : featured.id;
+  if (params.has("difficulty")) $("difficulty").value = params.get("difficulty");
+  const seed = Number.parseInt(params.get("seed"), 10);
+  state.linkSeed = Number.isFinite(seed) ? seed : null;
+  await selectModel(model);
+  const compare = params.get("compare");
+  if (compare && compare !== model && known(compare)) {
+    $("compare-select").value = compare;
+    await selectCompare(compare);
+  }
+  const steps = Number.parseInt(params.get("steps"), 10);
+  if (Number.isFinite(steps)) {
+    $("steps").value = steps;
+    $("steps-out").textContent = $("steps").value;
+  }
+  if (params.get("run") === "1") await run();
 }
 
 function fillModelSelect() {
@@ -119,7 +143,7 @@ async function selectModel(id) {
   fillCompareSelect();
   renderModelCard();
   const trained = state.model.trained_sup_steps || 8;
-  $("steps").max = Math.max(32, trained * 4);
+  $("steps").max = state.model.onnx_steps || Math.max(32, trained * 4);
   $("steps").value = trained;
   $("steps-out").textContent = trained;
   $("maze-tools").classList.toggle("hidden", !isMaze());
@@ -164,7 +188,10 @@ function renderModelCard() {
 async function newPuzzle() {
   stopReveal();
   try {
-    const p = await api("/api/puzzles", { task: state.model.task, difficulty: $("difficulty").value });
+    const body = { task: state.model.task, difficulty: $("difficulty").value };
+    if (state.linkSeed !== null && state.linkSeed !== undefined) body.seed = state.linkSeed;
+    state.linkSeed = null;
+    const p = await api("/api/puzzles", body);
     state.inputs = p.inputs;
     state.solution = p.solution;
     state.traces = [];
@@ -477,9 +504,8 @@ function lineChart(svg, { series, xMin, xMax, yMax = 1, vline = null, cursor = n
     out += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/>`;
     out += `<text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${yPct ? Math.round((v / yMax) * 100) + "%" : v.toFixed(1)}</text>`;
   }
-  const ticks = Math.min(6, Math.max(1, Math.round(span)));
-  for (let i = 0; i <= ticks; i++) {
-    const v = xMin + (span * i) / ticks;
+  const step = niceStep(span / 6);
+  for (let v = Math.ceil(xMin / step) * step; v <= xMax + 1e-9; v += step) {
     out += `<text x="${x(v)}" y="${H - 6}" text-anchor="middle">${Math.round(v)}</text>`;
   }
   out += `<line class="axis" x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}"/>`;
@@ -494,6 +520,13 @@ function lineChart(svg, { series, xMin, xMax, yMax = 1, vline = null, cursor = n
     if (s.dots) pts.forEach((p) => (out += `<circle cx="${x(p.x)}" cy="${y(p.y)}" r="2.6" style="fill:${s.color}"/>`));
   });
   svg.innerHTML = out;
+}
+
+function niceStep(raw) {
+  if (raw <= 1) return 1;
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
 }
 
 function legend(el, items) {
