@@ -37,7 +37,7 @@ with symmetry augmentation, then tested on 1,000 unseen puzzles:
 | scikit-learn HGB, all cells at once | | | 0.0% | |
 
 * **The hybrid mixer wins.** Replacing TRM's first attention layer with a
-  bidirectional Mamba-2 SSD layer, as proposed by [Wang & Reid (2026)][hybrid],
+  bidirectional Mamba-2 SSD layer, as proposed by [Wang & Reid (2026)][mamba-trm],
   gives the best model: 99.5% solved, halting after 1.4 steps on average.
 * **Recursion beats size.** The non-recursive transformer has 4× the parameters
   of TRM and still solves 25 points fewer puzzles.
@@ -189,5 +189,4 @@ MIT
 [trm]: https://arxiv.org/abs/2510.04871
 [hrm]: https://arxiv.org/abs/2506.21734
 [mamba-trm]: https://arxiv.org/abs/2602.12078
-[hybrid]: https://arxiv.org/abs/2602.12078
 [tarm]: https://arxiv.org/abs/2603.08082
