@@ -21,9 +21,10 @@ All models: `d_model=128`, 4,000 optimizer steps, batch 128.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | TRM, attention | 402K | 20 | 0.984 | 0.965 | **0.986** | 0.952 | 6 min |
 | HRM, attention | 798K | 12 | 0.988 | 0.963 | 0.971 | 0.924 | 3 min |
-| Looped transformer | 402K | 8 | **0.994** | **0.984** | **0.993** | 0.927 | 4 min |
+| Looped transformer | 402K | 8 | 0.994 | 0.984 | 0.993 | 0.927 | 4 min |
 | Plain transformer, 8 layers | 1,590K | 8 | 0.958 | 0.733 | n/a | 0.733 | 7 min |
 
+| TRM, hybrid (SSD + attention) | 442K | 20 | **0.998** | **0.995** | **0.997** | **0.965** | 11 min |
 | TRM, Mamba-2 SSD mixer | 481K | 20 | 0.980 | 0.956 | 0.961 | 0.902 | 23 min |
 <!-- mixers -->
 
@@ -41,11 +42,14 @@ What stands out:
    This agrees with Rauba et al. (2026), who find that simple two-level
    refinement baselines are strong. TRM's no-gradient recursions are a
    memory-saving device that matters more as depth and grid size grow.
-4. **The Mamba-2 SSD mixer works but does not pay off at this size.** The
-   bidirectional state-space mixer reaches 95.6% / 96.1%, close to attention,
-   but trains about 4× slower on MPS because the quadratic dual form is not a
-   fused kernel here. On a 36-cell grid, attention is already cheap; the case for
-   SSD mixers (Wang & Reid, 2026) is on longer sequences such as ARC grids.
+4. **Mixing SSD and attention is the best design; pure SSD is not.** The
+   hybrid (layer 0 a bidirectional Mamba-2 SSD mixer, layer 1 attention) is
+   the strongest model in the study: 99.5% at 8 steps, 99.7% at 16, and it is
+   confident early, halting after 1.4 steps on average with 96.5% of halted
+   answers correct. This reproduces on Sudoku the gain Wang & Reid (2026)
+   report on ARC-AGI. With SSD in *both* layers the model reaches only 95.6%
+   and trains about 4× slower on MPS, since the quadratic dual form is not a
+   fused kernel here.
 5. **The halting head is useful but conservative.** Stopping at the first
    step where the halt probability exceeds 0.5 costs 1–6 points of accuracy
    while saving compute on easy puzzles.
@@ -102,6 +106,7 @@ row, column and box). Uniform attention would give 33%.
 |---|---|---|
 | TRM | `net.layers.0` | 0.84 · 0.81 · 0.77 · 0.79 |
 | TRM | `net.layers.1` | 0.37 · 0.37 · 0.37 · 0.36 |
+| Hybrid | `net.layers.1` (layer 0 is SSD) | 0.72 · 0.70 · 0.73 · 0.72 |
 | HRM | `low.layers.0` | 0.31 · 0.42 · 0.75 · 0.84 |
 | HRM | `low.layers.1` | 0.79 · 0.81 · 0.85 · 0.83 |
 | HRM | `high.layers.0` | 0.28 · 0.33 · 0.29 · 0.34 |
@@ -115,6 +120,9 @@ row, column and box). Uniform attention would give 33%.
   exactly the cells that can conflict with the current one.
 * **TRM specialises its two layers.** Layer 0 checks constraints, and layer 1
   attends almost uniformly, behaving like a global mixing step.
+* **In the hybrid, the roles flip.** With an SSD layer doing the sequence
+  mixing, the one remaining attention layer becomes a constraint checker
+  (72% on peers), where TRM's second layer stayed near uniform.
 * **HRM splits the work across modules.** The fast low-level module does the
   constraint checking. The slow high-level module attends uniformly, which fits
   the paper's picture of a local worker and a global planner.

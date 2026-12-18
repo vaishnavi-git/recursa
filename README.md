@@ -27,14 +27,18 @@ with symmetry augmentation, then tested on 1,000 unseen puzzles:
 
 | model | params | layers / step | solved @ 8 steps | solved @ 16 steps |
 |---|---:|---:|---:|---:|
-| TRM (attention) | 402K | 20 | 96.5% | **98.6%** |
+| TRM, hybrid mixer (Mamba-2 SSD + attention) | 442K | 20 | **99.5%** | **99.7%** |
+| TRM (attention) | 402K | 20 | 96.5% | 98.6% |
 | TRM with bidirectional Mamba-2 SSD mixer | 481K | 20 | 95.6% | 96.1% |
 | HRM (two modules) | 798K | 12 | 96.3% | 97.1% |
-| Looped transformer (full backprop) | 402K | 8 | **98.4%** | **99.3%** |
+| Looped transformer (full backprop) | 402K | 8 | 98.4% | 99.3% |
 | Plain 8-layer transformer (no recursion) | 1,590K | 8 | 73.3% | n/a |
 | scikit-learn HGB, one cell at a time | | | 97.4% (465 ms/puzzle) | |
 | scikit-learn HGB, all cells at once | | | 0.0% | |
 
+* **The hybrid mixer wins.** Replacing TRM's first attention layer with a
+  bidirectional Mamba-2 SSD layer, as proposed by [Wang & Reid (2026)][hybrid],
+  gives the best model: 99.5% solved, halting after 1.4 steps on average.
 * **Recursion beats size.** The non-recursive transformer has 4× the parameters
   of TRM and still solves 25 points fewer puzzles.
 * **Thinking longer helps at test time.** Models trained with 8 supervision steps
@@ -185,4 +189,5 @@ MIT
 [trm]: https://arxiv.org/abs/2510.04871
 [hrm]: https://arxiv.org/abs/2506.21734
 [mamba-trm]: https://arxiv.org/abs/2602.12078
+[hybrid]: https://arxiv.org/abs/2602.12078
 [tarm]: https://arxiv.org/abs/2603.08082
