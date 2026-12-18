@@ -107,6 +107,10 @@ def test_task_registry_and_validation():
     with pytest.raises(ValueError):
         MazeTask(10)
     with pytest.raises(ValueError):
+        get_task("maze1001")
+    with pytest.raises(ValueError):
+        get_task("sudoku16")
+    with pytest.raises(ValueError):
         SudokuTask(6).generate(1, seed=0, difficulty="impossible")
     with pytest.raises(ValueError):
         SudokuTask(4).validate_inputs(np.zeros(15, dtype=np.int64))
