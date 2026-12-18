@@ -1,0 +1,5 @@
+# No recursion: one 8-layer pass (more parameters, no deep supervision).
+name: sudoku6-transformer
+model: {arch: transformer, mixer: attention, d_model: 128, n_layers: 8, n_heads: 4}
+data: {task: sudoku6, difficulty: hard, train_size: 1000, test_size: 1000}
+train: {steps: 4000, batch_size: 128, lr: 1.0e-3, n_sup: 1, act: false, eval_every: 500}

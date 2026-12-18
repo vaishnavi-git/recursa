@@ -1,0 +1,20 @@
+# TRM with the token-mixing MLP (TRM-MLP), the paper's best Sudoku variant.
+name: sudoku9-trm-mlp
+model:
+  arch: trm
+  mixer: mlp
+  d_model: 128
+  n_layers: 2
+  n_latent: 4
+  n_recursions: 2
+data:
+  task: sudoku9
+  difficulty: medium
+  train_size: 2000
+  test_size: 500
+train:
+  steps: 6000
+  batch_size: 96
+  lr: 1.0e-3
+  n_sup: 8
+  eval_every: 1000

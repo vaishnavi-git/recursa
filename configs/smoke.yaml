@@ -1,0 +1,5 @@
+# Seconds-long run used by tests and CI.
+name: smoke
+model: {arch: trm, mixer: attention, d_model: 32, n_layers: 1, n_heads: 2, n_latent: 2, n_recursions: 2}
+data: {task: sudoku4, difficulty: easy, train_size: 64, test_size: 32, workers: 1}
+train: {steps: 30, batch_size: 32, n_sup: 3, eval_every: 15, eval_size: 32, log_every: 5, device: cpu, tensorboard: false}

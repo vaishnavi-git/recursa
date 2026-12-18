@@ -1,0 +1,22 @@
+# Tiny Recursive Model on 6x6 Sudoku (minimal-clue "hard" puzzles).
+# 1K base puzzles + on-the-fly symmetry augmentation, as in the TRM paper.
+name: sudoku6-trm
+model:
+  arch: trm
+  mixer: attention
+  d_model: 128
+  n_layers: 2
+  n_heads: 4
+  n_latent: 4        # n: latent updates per recursion
+  n_recursions: 2    # T: recursions per supervision step (last one with gradients)
+data:
+  task: sudoku6
+  difficulty: hard
+  train_size: 1000
+  test_size: 1000
+train:
+  steps: 4000
+  batch_size: 128
+  lr: 1.0e-3
+  n_sup: 8
+  eval_every: 500

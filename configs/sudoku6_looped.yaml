@@ -1,0 +1,5 @@
+# Weight-tied looped transformer with full backprop through 4 passes per step.
+name: sudoku6-looped
+model: {arch: looped, mixer: attention, d_model: 128, n_layers: 2, n_heads: 4, loops: 4}
+data: {task: sudoku6, difficulty: hard, train_size: 1000, test_size: 1000}
+train: {steps: 4000, batch_size: 128, lr: 1.0e-3, n_sup: 8, eval_every: 500}

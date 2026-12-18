@@ -1,0 +1,21 @@
+# TRM on 11x11 shortest-path mazes with loops (unique shortest path).
+name: maze11-trm
+model:
+  arch: trm
+  mixer: attention
+  d_model: 128
+  n_layers: 2
+  n_heads: 4
+  n_latent: 4
+  n_recursions: 2
+data:
+  task: maze11
+  difficulty: hard
+  train_size: 2000
+  test_size: 500
+train:
+  steps: 3000
+  batch_size: 64
+  lr: 1.0e-3
+  n_sup: 8
+  eval_every: 500
