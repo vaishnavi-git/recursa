@@ -1,0 +1,29 @@
+{
+  "trained_sup_steps": 1,
+  "test": {
+    "n_puzzles": 1000,
+    "n_steps": 2,
+    "cell_accuracy": [
+      0.95799,
+      0.95799
+    ],
+    "exact_accuracy": [
+      0.733,
+      0.733
+    ],
+    "halt_rate": [
+      0.745,
+      0.745
+    ],
+    "halted_accuracy": 0.733,
+    "mean_halt_step": 1.255,
+    "valid_rate": 0.733,
+    "final_exact": 0.733,
+    "final_cell": 0.95799
+  },
+  "train_steps": 4000,
+  "train_seconds": 403.4,
+  "device": "mps",
+  "train_size": 1000,
+  "test_size": 1000
+}
